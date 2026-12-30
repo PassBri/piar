@@ -31,6 +31,8 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || 'postgresql://piar:piar@localhost:5432/piar',
   jwtSecret: process.env.JWT_SECRET || 'clave-desarrollo-no-usar-en-produccion',
   jwtExpires: process.env.JWT_EXPIRES || '8h',
+  // Laureado cobra con su cuenta de Wompi y PIAR le pregunta si el pago quedó aprobado.
+  laureado: process.env.LAUREADO_URL || 'https://laureado.co',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 };
 

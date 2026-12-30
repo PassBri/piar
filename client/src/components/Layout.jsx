@@ -38,6 +38,7 @@ const MENU = [
   { titulo: 'Configuración', items: [
     { to: '/mi-colegio', label: 'Mi colegio', roles: CONFIG },
     { to: '/admin', label: 'Administración', roles: DIRECTIVO },
+    { to: '/mi-clave', label: 'Mi contraseña' },
   ] },
 ];
 

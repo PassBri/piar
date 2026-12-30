@@ -100,6 +100,7 @@ export default function Login() {
             <button className="btn-login" disabled={cargando}>
               {cargando ? 'Ingresando…' : 'Iniciar sesión'}
             </button>
+            <p className="login-card-sub" style={{ margin: '18px 0 0' }}>¿Tu colegio aún no tiene PIAR? <Link to="/planes">Ver los planes</Link></p>
           </form>
 
           <footer className="login-footer">

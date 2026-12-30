@@ -1,5 +1,6 @@
 import { useEffect, useState, Fragment } from 'react';
 import { api } from '../api/client.js';
+import VentaColegios from '../components/VentaColegios.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 // Secciones (niveles) para clasificar las áreas/asignaturas.
@@ -219,6 +220,15 @@ export default function Admin() {
     } catch (err) { setError(err.message); }
   }
 
+  async function cambiarActivo(u) {
+    if (u.activo && !window.confirm(`¿Apagar la cuenta de ${u.nombres}? No podrá entrar hasta que la enciendas de nuevo. Lo que registró se conserva.`)) return;
+    try {
+      await api.put(`/usuarios/${u.id}/activo`, { activo: !u.activo });
+      setOk(u.activo ? 'Cuenta apagada.' : 'Cuenta encendida.');
+      cargar();
+    } catch (err) { setError(err.message); }
+  }
+
   async function crearInstitucion(e) {
     e.preventDefault();
     setError(''); setOk('');
@@ -241,6 +251,8 @@ export default function Admin() {
       </p>}
       {error && <div className="mensaje-error">{error}</div>}
       {ok && <div style={{ color: 'var(--ok)', fontSize: 14 }}>{ok}</div>}
+
+      {esSuper && <VentaColegios />}
 
       <div className="card">
         <h2>Indicadores por territorio</h2>
@@ -457,6 +469,7 @@ export default function Admin() {
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {u.rol === 'docente' && <button className="btn sec sm" style={{ marginRight: 6 }} onClick={() => abrirCarga(u)}>{cargaOpen === u.id ? 'Cerrar' : 'Carga académica'}</button>}
                   <button className="btn sec sm" onClick={() => restablecerClave(u)}>Restablecer clave</button>
+                  {u.id !== usuario.id && <button className="btn sec sm" style={{ marginLeft: 6 }} onClick={() => cambiarActivo(u)}>{u.activo ? 'Apagar' : 'Encender'}</button>}
                 </td>
               </tr>
               {cargaOpen === u.id && (

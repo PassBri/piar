@@ -13,7 +13,7 @@ router.get('/departamentos', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/departamentos', autorizar('superadmin', 'administrador'), async (req, res, next) => {
+router.post('/departamentos', autorizar('superadmin'), async (req, res, next) => {
   try {
     const { nombre, codigo_dane } = req.body;
     const { rows } = await query(
@@ -39,7 +39,7 @@ router.get('/municipios', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/municipios', autorizar('superadmin', 'administrador'), async (req, res, next) => {
+router.post('/municipios', autorizar('superadmin'), async (req, res, next) => {
   try {
     const { departamento_id, nombre, codigo_dane } = req.body;
     const { rows } = await query(
@@ -59,15 +59,16 @@ router.get('/instituciones', async (req, res, next) => {
        FROM institucion i
        LEFT JOIN municipio m ON m.id = i.municipio_id
        LEFT JOIN departamento d ON d.id = m.departamento_id
-       WHERE ($1::int IS NULL OR i.municipio_id = $1)
+       WHERE ($1::int IS NULL OR i.municipio_id = $1) AND ($2::int IS NULL OR i.id = $2)
        ORDER BY i.nombre`,
-      [municipio_id || null]
+      // Cada colegio ve solo sus propios datos.
+      [municipio_id || null, req.usuario.rol === 'superadmin' ? null : (req.usuario.institucion_id || 0)]
     );
     res.json(rows);
   } catch (err) { next(err); }
 });
 
-router.post('/instituciones', autorizar('superadmin', 'administrador'), async (req, res, next) => {
+router.post('/instituciones', autorizar('superadmin'), async (req, res, next) => {
   try {
     const { municipio_id, nombre, sede, codigo_dane, num_periodos, usa_promocion } = req.body;
     const { rows } = await query(
