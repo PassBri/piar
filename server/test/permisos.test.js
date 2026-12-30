@@ -75,6 +75,31 @@ async function todoNegado(quien, c) {
   assert.deepEqual(pasaron, []);
 }
 
+test('solo orientación y directivos enlazan una familia, y solo de su colegio', opciones, async () => {
+  const uno = async (sql, p) => (await pool.query(sql, p)).rows[0];
+  const hash = 'x';
+  const crear = async (correo, inst, activo) => (await uno(
+    `INSERT INTO usuario (nombres, correo, clave_hash, rol, institucion_id, activo) VALUES ('Familia', $1, $2, 'padre', $3, $4)
+     ON CONFLICT (correo) DO UPDATE SET activo=EXCLUDED.activo RETURNING id`, [correo, hash, inst, activo])).id;
+  const inst = (await uno('SELECT institucion_id FROM estudiante WHERE id=$1', [propio.est])).institucion_id;
+  const buena = await crear('fam-buena@prueba.co', inst, true);
+  const otra = await crear('fam-otra@prueba.co', 2, true);
+  const apagada = await crear('fam-apagada@prueba.co', inst, false);
+  const docente = (await uno("SELECT id FROM usuario WHERE correo='docente@piar.co'")).id;
+  const est = (await pedir('psico', 'GET', `/estudiantes/${propio.est}`)).json;
+  const enlazar = (quien, id) => pedir(quien, 'PUT', `/estudiantes/${propio.est}`, { ...est, acudiente_id: id });
+  for (const mala of [otra, apagada, docente, 'abc']) assert.equal((await enlazar('psico', mala)).estado, 400, String(mala));
+  assert.equal((await enlazar('docente', buena)).json.acudiente_id, null);
+  assert.equal((await enlazar('psico', buena)).json.acudiente_id, buena);
+  assert.equal((await enlazar('docente', null)).json.acudiente_id, buena);
+  const { acudiente_id, ...sin } = est;
+  assert.equal((await pedir('psico', 'PUT', `/estudiantes/${propio.est}`, sin)).json.acudiente_id, buena);
+  const lista = (await pedir('psico', 'GET', '/usuarios/familias')).json.map((f) => f.id);
+  assert.ok(lista.includes(buena) && !lista.includes(otra) && !lista.includes(apagada));
+  for (const q of ['docente', 'familia']) assert.equal((await pedir(q, 'GET', '/usuarios/familias')).estado, 403);
+  assert.equal((await enlazar('psico', null)).json.acudiente_id, null);
+});
+
 test('sin sesión no se ve nada', opciones, async () => {
   for (const r of lecturas(propio)) assert.equal((await pedir(null, 'GET', r)).estado, 401, r);
 });

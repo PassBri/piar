@@ -37,6 +37,7 @@ export default function Login() {
   const [clave, setClave] = useState('');
   const [verClave, setVerClave] = useState(false);
   const [recordar, setRecordar] = useState(false);
+  const [ayuda, setAyuda] = useState(false);
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
 
@@ -44,7 +45,7 @@ export default function Login() {
     e.preventDefault();
     setError(''); setCargando(true);
     try {
-      await login(correo, clave);
+      await login(correo, clave, recordar);
       navigate('/');
     } catch (err) {
       setError(err.message);
@@ -85,8 +86,14 @@ export default function Login() {
               <label className="login-recordar">
                 <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} /> Recordarme
               </label>
-              <button type="button" className="login-link" onClick={(e) => e.preventDefault()}>Recuperar contraseña</button>
+              <button type="button" className="login-link" aria-expanded={ayuda} onClick={() => setAyuda((v) => !v)}>¿Olvidaste tu contraseña?</button>
             </div>
+
+            {ayuda && (
+              <p className="login-card-sub" role="status" style={{ textAlign: 'left' }}>
+                Pídele a la persona administradora o al rector de tu colegio que te asigne una nueva desde Administración. PIAR no envía contraseñas por correo.
+              </p>
+            )}
 
             {error && <div className="mensaje-error">{error}</div>}
 

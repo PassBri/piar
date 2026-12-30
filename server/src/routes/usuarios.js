@@ -24,6 +24,18 @@ function claveDebil(clave) {
 }
 
 // GET /api/usuarios  (superadmin: todos; rector/admin: su institución)
+// Cuentas de familia activas, para enlazarlas con su estudiante.
+router.get('/familias', autorizar('coordinador', 'psicoorientador', 'rector', 'administrador', 'superadmin'), async (req, res, next) => {
+  try {
+    const inst = req.usuario.rol === 'superadmin' ? null : req.usuario.institucion_id;
+    const { rows } = await query(
+      "SELECT id, nombres, correo, institucion_id FROM usuario WHERE rol='padre' AND activo=true AND ($1::int IS NULL OR institucion_id=$1) ORDER BY nombres",
+      [inst]
+    );
+    res.json(rows);
+  } catch (err) { next(err); }
+});
+
 // Lista de docentes de la institución (para asignar responsables de área).
 router.get('/docentes', autorizar('coordinador', 'psicoorientador', 'rector', 'administrador', 'superadmin'), async (req, res, next) => {
   try {

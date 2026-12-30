@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../api/client.js';
+import { leer, guardarSesion, borrarSesion } from '../lib/sesion.js';
 
 const AuthContext = createContext(null);
 
@@ -8,23 +9,21 @@ export function AuthProvider({ children }) {
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('piar_token');
-    const u = localStorage.getItem('piar_usuario');
+    const token = leer('piar_token');
+    const u = leer('piar_usuario');
     if (token && u) setUsuario(JSON.parse(u));
     setCargando(false);
   }, []);
 
-  async function login(correo, clave) {
+  async function login(correo, clave, recordar = false) {
     const data = await api.post('/auth/login', { correo, clave });
-    localStorage.setItem('piar_token', data.token);
-    localStorage.setItem('piar_usuario', JSON.stringify(data.usuario));
+    guardarSesion(data.token, data.usuario, recordar);
     setUsuario(data.usuario);
     return data.usuario;
   }
 
   function logout() {
-    localStorage.removeItem('piar_token');
-    localStorage.removeItem('piar_usuario');
+    borrarSesion();
     setUsuario(null);
   }
 

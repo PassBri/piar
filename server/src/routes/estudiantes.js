@@ -5,6 +5,22 @@ import { auditar } from '../lib/auditoria.js';
 import { negarAcceso, ROLES_RESERVADO } from '../lib/acceso.js';
 
 const router = Router();
+
+/**
+ * Cuenta de familia que verá el expediente. Solo la enlaza el equipo de orientación o
+ * directivo; para los demás se conserva la que había. Devuelve undefined si no es válida.
+ */
+async function resolverAcudiente(usuario, pedido, actual, institucionId) {
+  if (!ROLES_RESERVADO.includes(usuario.rol) || pedido === undefined) return actual;
+  if (pedido === null || pedido === '') return null;
+  const id = Number(pedido);
+  if (!Number.isInteger(id)) return undefined;
+  if (id === actual) return actual;
+  const r = await query("SELECT 1 FROM usuario WHERE id=$1 AND rol='padre' AND activo=true AND institucion_id=$2", [id, institucionId]);
+  return r.rows[0] ? id : undefined;
+}
+const ACUDIENTE_INVALIDO = 'La cuenta de familia debe estar activa y ser del mismo colegio.';
+
 router.use(autenticar);
 
 // GET /api/estudiantes  (lista; el padre solo ve a su hijo)
@@ -125,6 +141,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
             identificacion, entorno_personal, entorno_salud, entorno_hogar, entorno_educativo, acudiente_id } = req.body;
     if (!nombres) return res.status(400).json({ error: 'El nombre es obligatorio.' });
     const inst = req.usuario.rol === 'superadmin' ? (req.body.institucion_id || null) : req.usuario.institucion_id;
+    const acudiente = await resolverAcudiente(req.usuario, acudiente_id, null, inst);
+    if (acudiente === undefined) return res.status(400).json({ error: ACUDIENTE_INVALIDO });
     const resv = ROLES_RESERVADO.includes(req.usuario.rol) ? !!reservado : false;
     const { rows } = await query(
       `INSERT INTO estudiante
@@ -134,7 +152,7 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
       [inst, documento_tipo, documento_numero, nombres,
        fecha_nacimiento || null, grado, curso_id || null, foto || null, resv, identificacion || {},
        entorno_personal || {}, entorno_salud || {}, entorno_hogar || {}, entorno_educativo || {},
-       acudiente_id || null, req.usuario.id]
+       acudiente, req.usuario.id]
     );
     await auditar(req, { entidad: 'estudiante', entidad_id: rows[0].id, estudiante_id: rows[0].id, accion: 'crear', descripcion: 'Creó el expediente del estudiante (Anexo 1)' });
     // Crea automáticamente el PIAR del año en curso (hereda el grado), para no repetir datos
@@ -158,6 +176,8 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
     const prev = await query('SELECT institucion_id, reservado, acudiente_id FROM estudiante WHERE id=$1', [req.params.id]);
     const neg = negarAcceso(req.usuario, prev.rows[0]);
     if (neg) return res.status(neg.status).json({ error: neg.error });
+    const acudiente = await resolverAcudiente(req.usuario, acudiente_id, prev.rows[0].acudiente_id, prev.rows[0].institucion_id);
+    if (acudiente === undefined) return res.status(400).json({ error: ACUDIENTE_INVALIDO });
     // Solo el equipo de orientación/directivo puede cambiar la marca de reservado.
     const nuevoReservado = ROLES_RESERVADO.includes(req.usuario.rol) ? !!reservado : prev.rows[0].reservado;
     const { rows } = await query(
@@ -168,7 +188,7 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
        WHERE id=$14 RETURNING *`,
       [documento_tipo, documento_numero, nombres, fecha_nacimiento || null, grado, curso_id || null, foto || null,
        identificacion || {}, entorno_personal || {}, entorno_salud || {}, entorno_hogar || {}, entorno_educativo || {},
-       acudiente_id || null, req.params.id, nuevoReservado]
+       acudiente, req.params.id, nuevoReservado]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Estudiante no encontrado.' });
     await auditar(req, { entidad: 'estudiante', entidad_id: Number(req.params.id), estudiante_id: Number(req.params.id), accion: 'editar', descripcion: 'Actualizó el Anexo 1 (información del estudiante)' });

@@ -1,7 +1,9 @@
+import { leer } from '../lib/sesion.js';
+
 const BASE = '/api';
 
 function getToken() {
-  return localStorage.getItem('piar_token');
+  return leer('piar_token');
 }
 
 async function request(path, { method = 'GET', body, blob = false } = {}) {
