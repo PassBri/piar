@@ -33,10 +33,11 @@ export const config = {
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 };
 
-/** En producción no se arranca con una clave de sesiones ausente, corta o de muestra. */
+/** En producción no se arranca con una clave de sesiones corta o de muestra. Si falta, la crea asegurar(). */
 export function revisarConfig() {
+  if (config.produccion && !process.env.JWT_SECRET) return;
   const c = config.jwtSecret;
   if (config.produccion && (c.length < 32 || c.startsWith('clave-desarrollo') || c.startsWith('cambia-esta'))) {
-    throw new Error('Falta JWT_SECRET: una clave propia de 32 caracteres o más.');
+    throw new Error('JWT_SECRET debe ser una clave propia de 32 caracteres o más, o quitarse para que PIAR cree la suya.');
   }
 }

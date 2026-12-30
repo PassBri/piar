@@ -24,11 +24,12 @@ Para datos reales hacen falta, además:
 | Variable | Valor |
 |---|---|
 | `NODE_ENV` | `production` |
-| `JWT_SECRET` | 40 letras y números al azar. No lo comparta |
 | `ADMIN_CORREO` | el correo del administrador general |
 | `ADMIN_CLAVE` | su contraseña, de 12 caracteres o más |
 | `PIAR_EJEMPLOS` | `si`, solo para mostrar PIAR con estudiantes ficticios |
 | `CLAVE_EJEMPLOS` | contraseña de las cuentas de muestra (docente@piar.co y las demás), de 8 caracteres o más |
+
+   La clave que protege las sesiones la crea PIAR sola y la guarda en su base. Para fijar otra, defina `JWT_SECRET`.
 
 6. Abra https://piar.laureado.co/api/health: debe decir `"ok":true`. Entre con `ADMIN_CORREO`.
    Después puede borrar `ADMIN_CLAVE`: solo se usa para crear la cuenta la primera vez.
