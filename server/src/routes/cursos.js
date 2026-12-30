@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
+import { esDeSuInstitucion } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
@@ -63,6 +64,7 @@ router.delete('/:id', autorizar(...GESTION), async (req, res, next) => {
 // GET /api/cursos/:id/areas  → áreas (plan de estudios) del curso
 router.get('/:id/areas', async (req, res, next) => {
   try {
+    if (!(await esDeSuInstitucion(req.usuario, 'curso', req.params.id))) return res.status(403).json({ error: 'Ese curso es de otra institución.' });
     const { rows } = await query(
       `SELECT ca.area_id, a.nombre AS area_nombre
          FROM curso_area ca JOIN area a ON a.id = ca.area_id
@@ -74,6 +76,7 @@ router.get('/:id/areas', async (req, res, next) => {
 // PUT /api/cursos/:id/areas  { area_ids: [] }  → reemplaza el plan de estudios del curso
 router.put('/:id/areas', autorizar(...GESTION), async (req, res, next) => {
   try {
+    if (!(await esDeSuInstitucion(req.usuario, 'curso', req.params.id))) return res.status(403).json({ error: 'Ese curso es de otra institución.' });
     const ids = Array.isArray(req.body.area_ids) ? [...new Set(req.body.area_ids.map(Number).filter(Boolean))] : [];
     await query('DELETE FROM curso_area WHERE curso_id=$1', [req.params.id]);
     for (const aid of ids) {

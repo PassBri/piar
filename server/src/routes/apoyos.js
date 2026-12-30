@@ -46,7 +46,7 @@ router.get('/remisiones', async (req, res, next) => {
 });
 
 // Listado por institución para el módulo de remisiones (solo psicoorientación)
-router.get('/remisiones-institucion', async (req, res, next) => {
+router.get('/remisiones-institucion', autorizar(...GESTION), async (req, res, next) => {
   try {
     const esSuper = req.usuario.rol === 'superadmin';
     const inst = esSuper ? null : req.usuario.institucion_id;

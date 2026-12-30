@@ -1,53 +1,51 @@
-# Poner PIAR en línea (enlace compartible)
+# Poner PIAR en línea
 
-Con esto PIAR queda publicado en internet con una dirección propia
-(por ejemplo `https://piar.onrender.com`) que puedes abrir desde cualquier
-equipo o celular, sin instalar nada. Se usa **Render**, que tiene un plan
-gratuito para el servicio web y la base de datos.
+PIAR funciona en Hostinger, en la misma cuenta que laureado.co, con la dirección **piar.laureado.co** y su propia
+base de datos. GitHub guarda el código: cada cambio en `main` se publica solo.
+Desde **laureado.co/piar** se presenta y se entra.
 
-## Pasos (una sola vez, ~10 minutos)
+## Antes de cargar un estudiante real
 
-1. Entra a **https://render.com** y crea una cuenta (puedes usar tu cuenta de GitHub).
-2. En el tablero de Render, haz clic en **New +** → **Blueprint**.
-3. Conecta tu repositorio **PassBri/piar** cuando lo pida.
-4. Render detecta el archivo `render.yaml` del proyecto y muestra lo que va a crear:
-   - un **servicio web** llamado `piar` (la aplicación),
-   - una **base de datos PostgreSQL** llamada `piar-db`.
-   Haz clic en **Apply**.
-5. Espera a que termine (la primera vez tarda unos minutos mientras instala y compila).
-   Cuando el servicio quede en estado **Live**, arriba aparece su dirección:
-   `https://piar.onrender.com` (o parecida). Esa es tu enlace para compartir.
+PIAR guarda datos de salud y discapacidad de menores de edad. Primero se abre con ejemplos.
+Para datos reales hacen falta, además:
 
-La primera vez que se abre, la aplicación **crea sola** la base de datos con
-los datos de ejemplo (instituciones, áreas, cursos y estudiantes de demostración).
+- La autorización firmada de cada familia y el acuerdo con cada colegio, revisados por un abogado.
+- Comprobar que Hostinger haga copias de seguridad de esta base y que se puedan restaurar.
+- `PIAR_EJEMPLOS` sin definir y una base nueva, sin los colegios de muestra.
 
-## Ingreso
+## Instalar en Hostinger
 
-- Administrador general (tú): **admin@piar.co** / contraseña **piar123**
-- Cambia esa contraseña al entrar, desde Administración.
+1. **Sitios web → Agregar sitio web → Web app**, con el dominio `piar.laureado.co`. Es un sitio propio, no una carpeta de laureado.co.
+2. **Import Git repository** → `PassBri/piar`, rama `main`, con la publicación automática encendida.
+3. Tipo **Express** u **Other**, Node.js 22. Compilación: `npm run build`. Archivo de inicio: `server/src/index.js`.
+4. En **Databases → Hostinger MySQL → Create**, cree una base solo para PIAR y pulse **Add to app**. Hostinger agrega los datos de conexión.
+5. Agregue estas variables de entorno y reinicie la aplicación:
 
-## Notas
+| Variable | Valor |
+|---|---|
+| `NODE_ENV` | `production` |
+| `JWT_SECRET` | 40 letras y números al azar. No lo comparta |
+| `ADMIN_CORREO` | el correo del administrador general |
+| `ADMIN_CLAVE` | su contraseña, de 12 caracteres o más |
+| `PIAR_EJEMPLOS` | `si`, solo para mostrar PIAR con estudiantes ficticios |
+| `CLAVE_EJEMPLOS` | contraseña de las cuentas de muestra (docente@piar.co y las demás), de 8 caracteres o más |
 
-- En el plan **gratuito** de Render, si nadie usa la aplicación por un rato,
-  "se duerme"; la primera visita después de eso tarda ~30 segundos en despertar.
-  Para uso continuo puedes subir el servicio a un plan de pago cuando quieras.
-- La clave de seguridad (`JWT_SECRET`) la genera Render automáticamente.
-- Cada vez que subas cambios a GitHub (rama `main`), Render vuelve a publicar
-  la aplicación solo. No se pierden los datos ya cargados.
+6. Abra https://piar.laureado.co/api/health: debe decir `"ok":true`. Entre con `ADMIN_CORREO`.
+   Después puede borrar `ADMIN_CLAVE`: solo se usa para crear la cuenta la primera vez.
 
-## Respaldos (backups)
+La primera vez, PIAR crea sola sus tablas. Sin `PIAR_EJEMPLOS` empieza vacía, con los departamentos,
+los municipios y el catálogo de ajustes.
 
-- **En línea (Render):** en el panel de la base de datos `piar-db`, activa los
-  *backups* automáticos (Render guarda copias diarias según el plan).
-- **En tu equipo:** ejecuta `respaldo.bat` para crear una copia `.sql` con la
-  fecha del día; guárdala en un USB o la nube.
-- **Desde la aplicación:** el administrador general puede descargar un respaldo
-  en JSON desde Administración → "Descargar respaldo".
+La contraseña `piar123` de los datos de prueba es pública. En producción toda cuenta que la tenga queda apagada al arrancar.
 
-## Variables que usa el servicio (las configura el `render.yaml` solo)
+## La base de datos
 
-| Variable       | Para qué sirve                                   |
-|----------------|--------------------------------------------------|
-| `NODE_ENV`     | Activa el modo producción.                        |
-| `DATABASE_URL` | Conexión a la base PostgreSQL (la inyecta Render).|
-| `JWT_SECRET`   | Clave para las sesiones (la genera Render).        |
+Las consultas están escritas para PostgreSQL y `server/src/db/mariadb.js` las traduce a MariaDB.
+Un cambio de tablas va en los dos lados: `server/db/migrations.sql` y `server/db/mariadb/esquema.sql`.
+Con `DATABASE_URL=postgresql://…` PIAR sigue funcionando sobre PostgreSQL, por ejemplo en el equipo de desarrollo o en Render.
+
+## Respaldos
+
+- **En línea:** las copias de Hostinger. Revise en el panel cada cuánto se hacen.
+- **En su equipo:** `respaldo.bat` crea una copia `.sql` de la base local.
+- **Desde la aplicación:** Administración → «Descargar respaldo» (JSON). No incluye los documentos adjuntos.

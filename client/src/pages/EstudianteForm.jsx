@@ -126,6 +126,7 @@ export default function EstudianteForm({ estudianteId: propId, embebido = false 
   const [piarsCargado, setPiarsCargado] = useState(false);
   const [avance, setAvance] = useState(null);
   const [cursos, setCursos] = useState([]);
+  const [familias, setFamilias] = useState([]);
   const [autoriz, setAutoriz] = useState({ autoriza: false, nombre_acudiente: '', documento_acudiente: '', parentesco: '', fecha: '', firma_img: '' });
   const [evidencias, setEvidencias] = useState([]);
   const [tipoEvid, setTipoEvid] = useState('Estudio médico');
@@ -136,6 +137,7 @@ export default function EstudianteForm({ estudianteId: propId, embebido = false 
 
   useEffect(() => {
     api.get('/cursos').then(setCursos).catch(() => {});
+    if (puedeReservar) api.get('/usuarios/familias').then(setFamilias).catch(() => {});
     if (id) {
       api.get(`/estudiantes/${id}`).then((e) => setForm({
         ...vacio, ...e, curso_id: e.curso_id || '',
@@ -257,6 +259,14 @@ export default function EstudianteForm({ estudianteId: propId, embebido = false 
     if (!editable || !id) return;
     setGuardado('saving'); setError('');
     try { await api.put(`/estudiantes/${id}`, { ...form, foto }); setGuardado('saved'); }
+    catch (err) { setError(err.message); setGuardado('error'); }
+  }
+  // El enlace con la familia da acceso al expediente: solo se muestra si quedó guardado.
+  async function guardarAcudiente(valor) {
+    const acudiente_id = valor ? Number(valor) : null;
+    clearTimeout(timerRef.current);
+    setGuardado('saving'); setError('');
+    try { await api.put(`/estudiantes/${id}`, { ...form, acudiente_id }); set('acudiente_id', acudiente_id); setGuardado('saved'); }
     catch (err) { setError(err.message); setGuardado('error'); }
   }
   async function crearPiar() {
@@ -424,6 +434,20 @@ export default function EstudianteForm({ estudianteId: propId, embebido = false 
           ) : (
             <span style={{ color: '#c62828', fontWeight: 600 }}>🔒 Caso reservado — acceso restringido</span>
           )}
+        </div>
+      )}
+
+      {id && puedeReservar && (
+        <div className="config-periodos">
+          <label htmlFor="acudiente" style={{ fontWeight: 600 }}>Cuenta de familia que puede ver este expediente</label>
+          <select id="acudiente" value={form.acudiente_id || ''} disabled={!form.nombres} onChange={(e) => guardarAcudiente(e.target.value)}>
+            <option value="">Ninguna</option>
+            {form.acudiente_id && !familias.some((f) => f.id === form.acudiente_id) && <option value={form.acudiente_id}>Cuenta inactiva</option>}
+            {familias.filter((f) => f.institucion_id === form.institucion_id).map((f) => <option key={f.id} value={f.id}>{f.nombres} ({f.correo})</option>)}
+          </select>
+          <small style={{ fontSize: 12, color: 'var(--gris-600)' }}>
+            Las cuentas se crean en Administración, con el rol de familia. Antes de enlazar, confirma que sea su acudiente.
+          </small>
         </div>
       )}
 

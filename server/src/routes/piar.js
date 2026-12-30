@@ -3,7 +3,7 @@ import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { avancePiar } from '../lib/avance.js';
 import { auditar } from '../lib/auditoria.js';
-import { negarAcceso, accesoPiar } from '../lib/acceso.js';
+import { negarAcceso, accesoPiar, accesoEstudiante, ROLES_RESERVADO } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
@@ -18,8 +18,12 @@ router.get('/', async (req, res, next) => {
        FROM piar p JOIN estudiante e ON e.id = p.estudiante_id
        WHERE ($1::int IS NULL OR p.estudiante_id = $1)
          AND ($2::boolean OR e.institucion_id = $3)
+         AND ($4::int IS NULL OR e.acudiente_id = $4)
+         AND ($5::boolean OR e.reservado = FALSE)
        ORDER BY p.periodo DESC, p.creado_en DESC`,
-      [estudiante_id || null, esSuper, req.usuario.institucion_id]
+      [estudiante_id || null, esSuper, req.usuario.institucion_id,
+       req.usuario.rol === 'padre' ? req.usuario.id : null,
+       req.usuario.rol === 'padre' || ROLES_RESERVADO.includes(req.usuario.rol)]
     );
     res.json(rows);
   } catch (err) { next(err); }
@@ -31,13 +35,14 @@ router.get('/avance/listado', autorizar('superadmin', 'rector', 'coordinador', '
     const esSuper = req.usuario.rol === 'superadmin';
     const veReservados = ['psicoorientador', 'coordinador', 'rector', 'administrador', 'superadmin'].includes(req.usuario.rol);
     const { rows } = await query(
-      `SELECT p.id AS piar_id, p.periodo, p.estado, p.valoracion, p.aspectos_generales, e.*,
+      `SELECT p.id AS piar_id, p.periodo, p.estado, p.valoracion, p.aspectos_generales, p.caracteristicas, e.*,
               e.entorno_salud->>'discapacidad' AS discapacidad,
               i.nombre AS institucion_nombre,
               c.sede AS curso_sede, c.jornada AS curso_jornada, c.grado AS curso_grado, c.grupo AS curso_grupo,
               (SELECT count(*) FROM ajuste_razonable a WHERE a.piar_id = p.id)::int AS num_ajustes,
               (SELECT count(*) FROM ajuste_razonable a WHERE a.piar_id = p.id AND COALESCE(a.desempeno,'') <> '')::int AS areas_val,
-              row_to_json(ac.*) AS acta
+              ac.id AS acta_id, ac.compromisos_familia, ac.compromisos_institucion,
+              ac.firmada_familia, ac.firmada_institucion
        FROM piar p
        JOIN estudiante e ON e.id = p.estudiante_id
        LEFT JOIN institucion i ON i.id = e.institucion_id
@@ -55,8 +60,8 @@ router.get('/avance/listado', autorizar('superadmin', 'rector', 'coordinador', '
       curso_sede: r.curso_sede || '', curso_jornada: r.curso_jornada || '',
       curso_grado: r.curso_grado || '', curso_grupo: r.curso_grupo || '',
       avance: avancePiar({
-        estudiante: r, piar: { valoracion: r.valoracion, aspectos_generales: r.aspectos_generales },
-        numAjustes: r.num_ajustes, numAreasValoradas: r.areas_val, acta: r.acta,
+        estudiante: r, piar: { valoracion: r.valoracion, aspectos_generales: r.aspectos_generales, caracteristicas: r.caracteristicas },
+        numAjustes: r.num_ajustes, numAreasValoradas: r.areas_val, acta: r.acta_id ? r : null,
       }),
     }));
     res.json(lista);
@@ -70,7 +75,7 @@ router.get('/:id', async (req, res, next) => {
       `SELECT p.*, e.nombres AS estudiante_nombre, e.grado, e.documento_numero, e.fecha_nacimiento,
               e.foto AS estudiante_foto, e.entorno_salud->>'discapacidad' AS discapacidad,
               e.curso_id,
-              e.institucion_id, e.reservado, i.nombre AS inst_nombre, i.sede AS inst_sede,
+              e.institucion_id, e.reservado, e.acudiente_id, i.nombre AS inst_nombre, i.sede AS inst_sede,
               COALESCE(i.num_periodos, 4) AS num_periodos,
               COALESCE(i.usa_promocion, true) AS usa_promocion,
               COALESCE(i.sistema_evaluacion, 'cualitativo') AS sistema_evaluacion
@@ -111,6 +116,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
     if (!estudiante_id || !periodo) {
       return res.status(400).json({ error: 'Estudiante y periodo son obligatorios.' });
     }
+    const neg = negarAcceso(req.usuario, await accesoEstudiante(estudiante_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     // Un solo PIAR por estudiante y año: si ya existe, se devuelve ese.
     const ya = await query('SELECT * FROM piar WHERE estudiante_id=$1 AND periodo=$2', [estudiante_id, String(periodo)]);
     if (ya.rows[0]) return res.status(200).json(ya.rows[0]);

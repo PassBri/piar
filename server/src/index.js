@@ -1,18 +1,25 @@
 import { createApp } from './app.js';
-import { config } from './config.js';
+import { config, revisarConfig } from './config.js';
 import { pool } from './db.js';
-import { ensureSchema, migrar } from './db/init.js';
+import { ensureSchema, migrar, asegurar } from './db/init.js';
+import { enTurno } from './db/initMariadb.js';
 import { seedEjemplos } from './db/seedEjemplos.js';
 
 const app = createApp();
 
 // Inicializa la base en el primer arranque (no borra datos si ya existe).
 try {
-  await ensureSchema();
-  await migrar();
-  await seedEjemplos();
+  revisarConfig();
+  await enTurno(pool, async () => {
+    await ensureSchema();
+    await migrar();
+    if (config.ejemplos) await seedEjemplos();
+    await asegurar();
+  });
 } catch (e) {
   console.error('No se pudo inicializar la base de datos:', e.message);
+  // En producción no se abre una PIAR a medio asegurar.
+  if (config.produccion) process.exit(1);
 }
 
 app.listen(config.port, () => {

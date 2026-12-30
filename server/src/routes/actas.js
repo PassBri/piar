@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from '../db.js';
 import { autenticar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
+import { negarAcceso, accesoPiar } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
@@ -9,6 +10,8 @@ router.use(autenticar);
 // GET /api/actas/:piarId
 router.get('/:piarId', async (req, res, next) => {
   try {
+    const neg = negarAcceso(req.usuario, await accesoPiar(req.params.piarId));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     const { rows } = await query('SELECT * FROM acta_acuerdo WHERE piar_id=$1', [req.params.piarId]);
     res.json(rows[0] || null);
   } catch (err) { next(err); }
@@ -17,6 +20,8 @@ router.get('/:piarId', async (req, res, next) => {
 // PUT /api/actas/:piarId  (crear o actualizar el acta de acuerdo, Anexo 3)
 router.put('/:piarId', async (req, res, next) => {
   try {
+    const neg = negarAcceso(req.usuario, await accesoPiar(req.params.piarId));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     const { compromisos_familia, compromisos_institucion, actividades_casa,
             firmada_familia, firmada_institucion, fecha_firma,
             firma_familia_img, firma_institucion_img,

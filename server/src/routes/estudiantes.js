@@ -5,6 +5,22 @@ import { auditar } from '../lib/auditoria.js';
 import { negarAcceso, ROLES_RESERVADO } from '../lib/acceso.js';
 
 const router = Router();
+
+/**
+ * Cuenta de familia que verá el expediente. Solo la enlaza el equipo de orientación o
+ * directivo; para los demás se conserva la que había. Devuelve undefined si no es válida.
+ */
+async function resolverAcudiente(usuario, pedido, actual, institucionId) {
+  if (!ROLES_RESERVADO.includes(usuario.rol) || pedido === undefined) return actual;
+  if (pedido === null || pedido === '') return null;
+  const id = Number(pedido);
+  if (!Number.isInteger(id)) return undefined;
+  if (id === actual) return actual;
+  const r = await query("SELECT 1 FROM usuario WHERE id=$1 AND rol='padre' AND activo=true AND institucion_id=$2", [id, institucionId]);
+  return r.rows[0] ? id : undefined;
+}
+const ACUDIENTE_INVALIDO = 'La cuenta de familia debe estar activa y ser del mismo colegio.';
+
 router.use(autenticar);
 
 // GET /api/estudiantes  (lista; el padre solo ve a su hijo)
@@ -30,7 +46,7 @@ router.get('/', async (req, res, next) => {
       sql += ` AND e.acudiente_id = $${params.length}`;
     }
     // Los casos reservados se ocultan a quien no sea del equipo de orientación/directivo.
-    if (!ROLES_RESERVADO.includes(rol)) sql += ' AND e.reservado = FALSE';
+    if (rol !== 'padre' && !ROLES_RESERVADO.includes(rol)) sql += ' AND e.reservado = FALSE';
     // Filtros opcionales
     if (req.query.curso_id) { params.push(req.query.curso_id); sql += ` AND e.curso_id = $${params.length}`; }
     if (req.query.sede) { params.push(req.query.sede); sql += ` AND c.sede = $${params.length}`; }
@@ -67,7 +83,7 @@ router.get('/mosaico/datos', autorizar('superadmin', 'rector', 'coordinador', 'p
 });
 
 // GET /api/estudiantes/exportar/csv  — exporta los estudiantes del colegio
-router.get('/exportar/csv', async (req, res, next) => {
+router.get('/exportar/csv', autorizar('superadmin', 'rector', 'coordinador', 'psicoorientador', 'administrador', 'docente'), async (req, res, next) => {
   try {
     const inst = req.usuario.rol === 'superadmin' ? (req.query.institucion_id || null) : req.usuario.institucion_id;
     const extra = ROLES_RESERVADO.includes(req.usuario.rol) ? '' : ' AND reservado = FALSE';
@@ -114,9 +130,6 @@ router.get('/:id', async (req, res, next) => {
     const est = rows[0];
     const neg = negarAcceso(req.usuario, est);
     if (neg) return res.status(neg.status).json({ error: neg.error });
-    if (req.usuario.rol === 'padre' && est.acudiente_id !== req.usuario.id) {
-      return res.status(403).json({ error: 'Solo puedes ver el expediente de tu hijo.' });
-    }
     res.json(est);
   } catch (err) { next(err); }
 });
@@ -128,6 +141,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
             identificacion, entorno_personal, entorno_salud, entorno_hogar, entorno_educativo, acudiente_id } = req.body;
     if (!nombres) return res.status(400).json({ error: 'El nombre es obligatorio.' });
     const inst = req.usuario.rol === 'superadmin' ? (req.body.institucion_id || null) : req.usuario.institucion_id;
+    const acudiente = await resolverAcudiente(req.usuario, acudiente_id, null, inst);
+    if (acudiente === undefined) return res.status(400).json({ error: ACUDIENTE_INVALIDO });
     const resv = ROLES_RESERVADO.includes(req.usuario.rol) ? !!reservado : false;
     const { rows } = await query(
       `INSERT INTO estudiante
@@ -137,7 +152,7 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
       [inst, documento_tipo, documento_numero, nombres,
        fecha_nacimiento || null, grado, curso_id || null, foto || null, resv, identificacion || {},
        entorno_personal || {}, entorno_salud || {}, entorno_hogar || {}, entorno_educativo || {},
-       acudiente_id || null, req.usuario.id]
+       acudiente, req.usuario.id]
     );
     await auditar(req, { entidad: 'estudiante', entidad_id: rows[0].id, estudiante_id: rows[0].id, accion: 'crear', descripcion: 'Creó el expediente del estudiante (Anexo 1)' });
     // Crea automáticamente el PIAR del año en curso (hereda el grado), para no repetir datos
@@ -158,9 +173,11 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
     const { documento_tipo, documento_numero, nombres, fecha_nacimiento, grado, curso_id, foto, reservado,
             identificacion, entorno_personal, entorno_salud, entorno_hogar, entorno_educativo, acudiente_id } = req.body;
     // Validar acceso (institución y caso reservado) antes de modificar.
-    const prev = await query('SELECT institucion_id, reservado FROM estudiante WHERE id=$1', [req.params.id]);
+    const prev = await query('SELECT institucion_id, reservado, acudiente_id FROM estudiante WHERE id=$1', [req.params.id]);
     const neg = negarAcceso(req.usuario, prev.rows[0]);
     if (neg) return res.status(neg.status).json({ error: neg.error });
+    const acudiente = await resolverAcudiente(req.usuario, acudiente_id, prev.rows[0].acudiente_id, prev.rows[0].institucion_id);
+    if (acudiente === undefined) return res.status(400).json({ error: ACUDIENTE_INVALIDO });
     // Solo el equipo de orientación/directivo puede cambiar la marca de reservado.
     const nuevoReservado = ROLES_RESERVADO.includes(req.usuario.rol) ? !!reservado : prev.rows[0].reservado;
     const { rows } = await query(
@@ -171,7 +188,7 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
        WHERE id=$14 RETURNING *`,
       [documento_tipo, documento_numero, nombres, fecha_nacimiento || null, grado, curso_id || null, foto || null,
        identificacion || {}, entorno_personal || {}, entorno_salud || {}, entorno_hogar || {}, entorno_educativo || {},
-       acudiente_id || null, req.params.id, nuevoReservado]
+       acudiente, req.params.id, nuevoReservado]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Estudiante no encontrado.' });
     await auditar(req, { entidad: 'estudiante', entidad_id: Number(req.params.id), estudiante_id: Number(req.params.id), accion: 'editar', descripcion: 'Actualizó el Anexo 1 (información del estudiante)' });
