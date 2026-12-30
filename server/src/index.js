@@ -2,7 +2,7 @@ import { createApp } from './app.js';
 import { config, revisarConfig } from './config.js';
 import { pool } from './db.js';
 import { ensureSchema, migrar, asegurar } from './db/init.js';
-import { enTurno } from './db/initMariadb.js';
+import { enTurno, resumenMariadb } from './db/initMariadb.js';
 import { seedEjemplos } from './db/seedEjemplos.js';
 
 // Sin «await» fuera de una función: Hostinger abre este archivo con require(), que no lo admite.
@@ -17,6 +17,7 @@ async function arrancar() {
       await migrar();
       if (config.ejemplos) await seedEjemplos();
       await asegurar();
+      await resumenMariadb(pool);
     });
   } catch (e) {
     console.error('No se pudo inicializar la base de datos:', e.message);

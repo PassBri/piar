@@ -57,3 +57,15 @@ export async function seccionesMariadb(pool) {
     await pool.query(`UPDATE area SET secciones=$1 WHERE secciones='[]' AND (${cond})`, [secciones, ...nombres]);
   }
 }
+
+/** Deja en el registro qué base se abrió: sirve para confirmar que una copia restaurada quedó puesta. */
+export async function resumenMariadb(pool) {
+  if (!pool.mariadb) return;
+  try {
+    const { rows } = await pool.query(`SELECT (SELECT COUNT(*) FROM usuario) AS cuentas, (SELECT COUNT(*) FROM estudiante) AS estudiantes,
+      (SELECT COUNT(*) FROM compra_colegio) AS compras,
+      (SELECT DATE_FORMAT(create_time, '%Y-%m-%d %H:%i') FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='usuario') AS tablas`);
+    const r = rows[0];
+    console.log(`En la base: ${r.cuentas} cuentas, ${r.estudiantes} estudiantes, ${r.compras} compras. Tablas puestas el ${r.tablas} UTC.`);
+  } catch (e) { console.error('Sin resumen de la base:', e.message); }
+}
