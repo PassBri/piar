@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { pool } from '../db.js';
 import { config } from '../config.js';
@@ -58,9 +59,18 @@ export async function migrar() {
 // Contraseña «piar123» de seed.sql. Está publicada en el repositorio: en producción no abre ninguna cuenta.
 const HASH_PUBLICO = '$2b$10$Dq4nCd90yN.vA2pUWEExt.RqvzXiW9zut1gXcZxpgKFHuW4AoWkB2';
 
+/** Sin JWT_SECRET, PIAR crea una clave de sesiones al azar y la conserva en su propia base. */
+async function claveDeSesiones() {
+  if (process.env.JWT_SECRET) return;
+  await pool.query('CREATE TABLE IF NOT EXISTS _clave_interna (nombre VARCHAR(40) PRIMARY KEY, valor VARCHAR(200) NOT NULL)');
+  await pool.query("INSERT INTO _clave_interna (nombre, valor) VALUES ('sesiones', $1) ON CONFLICT DO NOTHING", [crypto.randomBytes(48).toString('hex')]);
+  config.jwtSecret = (await pool.query("SELECT valor FROM _clave_interna WHERE nombre='sesiones'")).rows[0].valor;
+}
+
 /** Cierra las cuentas de clave pública, crea el administrador y cierra el acceso directo a las tablas. */
 export async function asegurar() {
   if (!config.produccion) return;
+  await claveDeSesiones();
   if (config.claveEjemplos.length >= 8 && config.ejemplos) {
     await pool.query("UPDATE usuario SET clave_hash=$1 WHERE clave_hash=$2 AND rol <> 'superadmin'",
       [await bcrypt.hash(config.claveEjemplos, 10), HASH_PUBLICO]);
