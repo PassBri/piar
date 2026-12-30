@@ -72,7 +72,8 @@ export async function asegurar() {
   if (!config.produccion) return;
   await claveDeSesiones();
   if (config.claveEjemplos.length >= 8 && config.ejemplos) {
-    await pool.query("UPDATE usuario SET clave_hash=$1 WHERE clave_hash=$2 AND rol <> 'superadmin'",
+    // Vuelve a encenderlas: un arranque anterior, sin esta contraseña, las apagó.
+    await pool.query("UPDATE usuario SET clave_hash=$1, activo=TRUE WHERE clave_hash=$2 AND rol <> 'superadmin'",
       [await bcrypt.hash(config.claveEjemplos, 10), HASH_PUBLICO]);
   }
   const { rowCount } = await pool.query('UPDATE usuario SET activo=FALSE WHERE clave_hash=$1 AND activo', [HASH_PUBLICO]);
