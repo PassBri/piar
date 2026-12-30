@@ -5,13 +5,14 @@ const produccion = process.env.NODE_ENV === 'production';
 
 /** Datos de la base de Hostinger, o null si la base es PostgreSQL. */
 function datosMariadb(e) {
-  // 127.0.0.1 y no localhost: en Hostinger, Node lo resuelve a ::1 y la base lo rechaza.
+  // Hostinger escribe «localhost», pero Node lo resuelve a ::1 y la base lo rechaza.
+  const equipo = (h) => (!h || h === 'localhost' ? '127.0.0.1' : h);
   if (e.DB_NAME) {
-    return { host: e.DB_HOST || '127.0.0.1', port: Number(e.DB_PORT) || 3306, database: e.DB_NAME, user: e.DB_USER || '', password: e.DB_PASSWORD || '' };
+    return { host: equipo(e.DB_HOST), port: Number(e.DB_PORT) || 3306, database: e.DB_NAME, user: e.DB_USER || '', password: e.DB_PASSWORD || '' };
   }
   if (!/^(mysql|mariadb):/.test(e.DATABASE_URL || '')) return null;
   const u = new URL(e.DATABASE_URL);
-  return { host: u.hostname, port: Number(u.port) || 3306, database: decodeURIComponent(u.pathname.slice(1)), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
+  return { host: equipo(u.hostname), port: Number(u.port) || 3306, database: decodeURIComponent(u.pathname.slice(1)), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
 }
 
 export const config = {
