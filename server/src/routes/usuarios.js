@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { esDeSuInstitucion } from '../lib/acceso.js';
+import { claveDebil } from '../lib/clave.js';
 
 const router = Router();
 router.use(autenticar);
@@ -15,13 +16,6 @@ async function todosPropios(usuario, tabla, ids) {
 const AJENO = 'Hay cursos o áreas de otra institución.';
 
 const esSuper = (req) => req.usuario.rol === 'superadmin';
-
-// Política de contraseñas: mínimo 8 caracteres, con letras y números.
-function claveDebil(clave) {
-  if (!clave || clave.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
-  if (!/[a-zA-Z]/.test(clave) || !/[0-9]/.test(clave)) return 'La contraseña debe incluir letras y números.';
-  return null;
-}
 
 // GET /api/usuarios  (superadmin: todos; rector/admin: su institución)
 // Cuentas de familia activas, para enlazarlas con su estudiante.
@@ -115,6 +109,18 @@ router.put('/:id/clave', autorizar('superadmin', 'administrador', 'rector'), asy
     }
     const hash = await bcrypt.hash(clave, 10);
     await query('UPDATE usuario SET clave_hash=$1 WHERE id=$2', [hash, req.params.id]);
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/usuarios/:id/activo  (apagar o encender una cuenta)  body: { activo }
+router.put('/:id/activo', autorizar('superadmin', 'administrador', 'rector'), async (req, res, next) => {
+  try {
+    if (Number(req.params.id) === req.usuario.id) return res.status(400).json({ error: 'No puedes apagar tu propia cuenta.' });
+    const { rows } = await query('SELECT institucion_id FROM usuario WHERE id=$1', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    if (!esSuper(req) && rows[0].institucion_id !== req.usuario.institucion_id) return res.status(403).json({ error: 'Ese usuario es de otra institución.' });
+    await query('UPDATE usuario SET activo=$1 WHERE id=$2', [!!req.body.activo, req.params.id]);
     res.json({ ok: true });
   } catch (err) { next(err); }
 });

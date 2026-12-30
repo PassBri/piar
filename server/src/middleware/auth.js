@@ -19,10 +19,16 @@ export async function autenticar(req, res, next) {
     return res.status(401).json({ error: 'Token inválido o expirado.' });
   }
   try {
-    const { rows } = await query('SELECT id, nombres, rol, institucion_id, activo FROM usuario WHERE id=$1', [datos.id]);
+    const { rows } = await query(
+      `SELECT u.id, u.nombres, u.rol, u.institucion_id, u.activo, (i.licencia_hasta < CURRENT_DATE) AS vencida
+         FROM usuario u LEFT JOIN institucion i ON i.id = u.institucion_id WHERE u.id=$1`, [datos.id]);
     if (!rows[0]?.activo) return res.status(401).json({ error: 'Esta cuenta ya no está activa.' });
-    const { activo, ...usuario } = rows[0];
+    const { activo, vencida, ...usuario } = rows[0];
     req.usuario = usuario;
+    // Suscripción vencida: el colegio conserva y consulta su información, pero no la cambia hasta renovar.
+    if (vencida && usuario.rol !== 'superadmin' && !['GET', 'HEAD'].includes(req.method) && !/^\/api\/(auth|compras)(\/|$)/.test(req.originalUrl)) {
+      return res.status(402).json({ error: 'La suscripción de tu colegio venció. Puedes consultar e imprimir todo; para hacer cambios, el rector debe renovarla en «Mi colegio».' });
+    }
   } catch (err) { return next(err); }
   next();
 }

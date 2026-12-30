@@ -330,3 +330,38 @@ CREATE TABLE IF NOT EXISTS _seed_marca (
     clave VARCHAR(100) PRIMARY KEY,
     aplicado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Venta a colegios ----------
+-- Sin fecha de licencia, el colegio no está sujeto a suscripción (ejemplos o creados a mano).
+ALTER TABLE institucion ADD COLUMN IF NOT EXISTS licencia_hasta DATE;
+ALTER TABLE institucion ADD COLUMN IF NOT EXISTS licencia_plan VARCHAR(20);
+ALTER TABLE institucion ADD COLUMN IF NOT EXISTS licencia_estudiantes INT;
+
+CREATE TABLE IF NOT EXISTS compra_colegio (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  ref VARCHAR(40) NOT NULL UNIQUE,
+  institucion_id INT REFERENCES institucion(id) ON DELETE SET NULL,
+  plan VARCHAR(20) NOT NULL,
+  estudiantes INT NOT NULL,
+  valor INT NOT NULL,
+  colegio VARCHAR(200) NOT NULL,
+  nit VARCHAR(30),
+  codigo_dane VARCHAR(20),
+  municipio_dane VARCHAR(5),
+  nombres VARCHAR(160) NOT NULL,
+  cargo VARCHAR(20) NOT NULL,
+  correo VARCHAR(160) NOT NULL,
+  celular VARCHAR(20),
+  clave_hash VARCHAR(255),
+  estado VARCHAR(12) NOT NULL DEFAULT 'por_pagar',
+  medio VARCHAR(60),
+  transaccion VARCHAR(80),
+  hasta DATE,
+  creado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  pagado_en DATETIME(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ajuste_venta (
+  clave VARCHAR(40) PRIMARY KEY,
+  valor VARCHAR(200) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

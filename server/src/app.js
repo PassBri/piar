@@ -28,6 +28,7 @@ import autorizacionRoutes from './routes/autorizacion.js';
 import evidenciasRoutes from './routes/evidencias.js';
 import respaldoRoutes from './routes/respaldo.js';
 import pmiInstitucionalRoutes from './routes/pmiInstitucional.js';
+import comprasRoutes from './routes/compras.js';
 import responsablesRoutes from './routes/responsables.js';
 
 export function createApp() {
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/evidencias', evidenciasRoutes);
   app.use('/api/respaldo', respaldoRoutes);
   app.use('/api/pmi-institucional', pmiInstitucionalRoutes);
+  app.use('/api/compras', comprasRoutes);
   app.use('/api/responsables', responsablesRoutes);
 
   // En producción, el mismo servicio entrega el frontend compilado (SPA).

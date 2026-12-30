@@ -66,6 +66,10 @@ const CONTENIDO = {
       'El uso de PIAR implica la aceptación de estas condiciones por parte del personal autorizado de la institución educativa.',
     secciones: [
       {
+        h: 'Suscripción de los colegios',
+        p: 'La suscripción dura un año desde que se aprueba el pago y cubre al colegio que figura en la compra, hasta el número de estudiantes del plan. No se renueva ni se cobra sola. Al vencer, el colegio conserva su información y puede consultarla e imprimirla, pero no cambiarla hasta renovar. El pago lo recibe Laureado por Wompi. Quien compra puede retractarse dentro de los cinco días hábiles siguientes, según las condiciones de compra de laureado.co.',
+      },
+      {
         h: 'Uso autorizado',
         p: 'PIAR es una herramienta institucional de uso profesional y educativo. Las credenciales son personales e intransferibles, y cada usuario es responsable de la información que registra con su cuenta.',
       },

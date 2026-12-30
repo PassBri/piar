@@ -39,6 +39,17 @@ los municipios y el catálogo de ajustes.
 
 La contraseña `piar123` de los datos de prueba es pública. En producción toda cuenta que la tenga queda apagada al arrancar.
 
+## Venta a colegios
+
+El colegio elige plan y se registra en **piar.laureado.co/planes**, paga en Laureado con la cuenta de Wompi que ya
+existe y, al aprobarse, PIAR crea su espacio y la cuenta de quien compró. Las llaves de Wompi solo están en Laureado:
+PIAR le pregunta a Laureado si la compra quedó aprobada, y Laureado le avisa cuando Wompi confirma.
+
+- Precios, compras e interruptor: Administración → «Venta a colegios». Empieza cerrada.
+- Una transferencia se registra allí mismo, con «Recibí transferencia».
+- Al vencer el año, el colegio puede consultar e imprimir, pero no cambiar nada hasta renovar.
+- Antes de abrir la venta, cumpla lo de «Antes de cargar un estudiante real».
+
 ## La base de datos
 
 Las consultas están escritas para PostgreSQL y `server/src/db/mariadb.js` las traduce a MariaDB.

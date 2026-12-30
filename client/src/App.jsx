@@ -17,6 +17,9 @@ import PMI from './pages/PMI.jsx';
 import Deteccion from './pages/Deteccion.jsx';
 import Apoyos from './pages/Apoyos.jsx';
 import Remisiones from './pages/Remisiones.jsx';
+import Planes from './pages/Planes.jsx';
+import Compra from './pages/Compra.jsx';
+import MiClave from './pages/MiClave.jsx';
 import Admin from './pages/Admin.jsx';
 
 function Privada({ children }) {
@@ -29,6 +32,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/planes" element={<Planes />} />
+      <Route path="/compra/:ref" element={<Compra />} />
       <Route path="/privacidad" element={<PaginaLegal tipo="privacidad" />} />
       <Route path="/soporte" element={<PaginaLegal tipo="soporte" />} />
       <Route path="/terminos" element={<PaginaLegal tipo="terminos" />} />
@@ -48,6 +53,7 @@ export default function App() {
         <Route path="deteccion" element={<Deteccion />} />
         <Route path="apoyos" element={<Apoyos />} />
         <Route path="remisiones" element={<Remisiones />} />
+        <Route path="mi-clave" element={<MiClave />} />
         <Route path="admin" element={<Admin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

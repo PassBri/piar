@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import Suscripcion from '../components/Suscripcion.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 // Escala el logo a máx. 300px y lo guarda como PNG
@@ -117,6 +118,8 @@ export default function MiColegio() {
           </div>
         </form>
       )}
+
+      {inst?.licencia_hasta && <Suscripcion key={inst.id} inst={inst} puede={['rector', 'administrador'].includes(usuario.rol)} />}
 
       {inst && (
         <div className="card">

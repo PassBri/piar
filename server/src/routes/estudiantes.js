@@ -3,6 +3,7 @@ import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
 import { negarAcceso, ROLES_RESERVADO } from '../lib/acceso.js';
+import { sinCupo } from '../lib/venta.js';
 
 const router = Router();
 
@@ -105,6 +106,8 @@ router.post('/importar', autorizar('docente', 'psicoorientador', 'administrador'
   try {
     const inst = req.usuario.rol === 'superadmin' ? (req.body.institucion_id || null) : req.usuario.institucion_id;
     const filas = Array.isArray(req.body.estudiantes) ? req.body.estudiantes : [];
+    const lleno = await sinCupo(inst, filas.filter((f) => String(f?.nombres || '').trim()).length);
+    if (lleno) return res.status(402).json({ error: lleno });
     let creados = 0;
     for (const f of filas) {
       if (!f.nombres || !String(f.nombres).trim()) continue;
@@ -141,6 +144,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
             identificacion, entorno_personal, entorno_salud, entorno_hogar, entorno_educativo, acudiente_id } = req.body;
     if (!nombres) return res.status(400).json({ error: 'El nombre es obligatorio.' });
     const inst = req.usuario.rol === 'superadmin' ? (req.body.institucion_id || null) : req.usuario.institucion_id;
+    const lleno = await sinCupo(inst);
+    if (lleno) return res.status(402).json({ error: lleno });
     const acudiente = await resolverAcudiente(req.usuario, acudiente_id, null, inst);
     if (acudiente === undefined) return res.status(400).json({ error: ACUDIENTE_INVALIDO });
     const resv = ROLES_RESERVADO.includes(req.usuario.rol) ? !!reservado : false;

@@ -19,6 +19,7 @@ router.get('/', autorizar('superadmin'), async (req, res, next) => {
     }
     // Usuarios sin el hash de la contraseña
     dump.tablas.usuario = (await query('SELECT id, institucion_id, nombres, correo, rol, activo FROM usuario')).rows;
+    dump.tablas.compra_colegio = (await query('SELECT id, ref, institucion_id, plan, estudiantes, valor, colegio, nit, nombres, cargo, correo, celular, estado, medio, transaccion, hasta, creado_en, pagado_en FROM compra_colegio')).rows;
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="respaldo_piar_${new Date().toISOString().slice(0, 10)}.json"`);
     res.send(JSON.stringify(dump, null, 2));

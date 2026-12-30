@@ -519,3 +519,44 @@ html.a11y-enlaces a, html.a11y-enlaces .login-link, html.a11y-enlaces button.log
 html.a11y-cursor, html.a11y-cursor * {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24'%3E%3Cpath d='M4 2l7 18 2.5-7L21 11 4 2z' fill='%23111' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") 4 2, auto;
 }
+
+/* ---------- Venta a colegios ---------- */
+.venta { min-height: 100vh; background: var(--gris-050); color: var(--gris-900); }
+.venta main { max-width: 960px; margin: 0 auto; padding: 34px 20px 50px; }
+.venta-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--blanco); border-bottom: 1px solid var(--gris-200); }
+.venta-marca { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--gris-900); text-decoration: none; }
+.venta-marca img { width: 36px; height: 36px; border-radius: 9px; }
+.venta .btn { text-decoration: none; display: inline-block; }
+.venta h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; }
+.venta h2 { font-size: 19px; margin: 0 0 10px; }
+.venta p { line-height: 1.6; }
+.venta section { margin-top: 34px; }
+.venta-intro { max-width: 66ch; margin: 0 0 24px; }
+.venta-planes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.venta-plan { display: flex; flex-direction: column; gap: 4px; padding: 18px; background: var(--blanco); border: 2px solid var(--gris-200); border-radius: 12px; cursor: pointer; font-size: 14px; color: var(--gris-600); position: relative; }
+.venta-plan.on { border-color: var(--gris-700); }
+.venta-plan:focus-within { outline: 3px solid var(--gris-400); outline-offset: 2px; }
+.venta-plan input { position: absolute; right: 16px; top: 18px; width: 18px; height: 18px; accent-color: var(--gris-700); }
+.venta-plan-nom { font-weight: 700; color: var(--gris-900); }
+.venta-plan strong { font-size: 25px; color: var(--gris-900); }
+.venta-plan-cupo { margin-top: 8px; font-weight: 600; color: var(--gris-700); }
+.venta-cuentas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin: 14px 0 0; }
+.venta-cuentas dt { font-weight: 700; }
+.venta-cuentas dd { margin: 3px 0 0; font-size: 14px; line-height: 1.5; color: var(--gris-600); }
+.venta-caja { background: var(--blanco); border: 1px solid var(--gris-200); border-radius: 12px; padding: 26px; margin-top: 34px; }
+.venta-caja .campo + h2, .venta-caja .fila + h2 { margin-top: 22px; }
+.venta-caja small { color: var(--gris-600); }
+.venta-acepto { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; margin: 6px 0 16px; }
+.venta-acepto input { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.venta-seguir { padding: 13px 22px; font-size: 15px; font-weight: 700; }
+.venta-datos { margin: 18px 0; }
+.venta-datos div { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-bottom: 1px solid var(--gris-100); }
+.venta-datos dt { color: var(--gris-600); }
+.venta-datos dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.venta-total dd { font-size: 21px; font-weight: 700; }
+.venta-pasos { line-height: 1.7; padding-left: 20px; }
+.venta-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.venta-nota { font-size: 13px; color: var(--gris-600); }
+.venta-pie { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; padding: 22px; font-size: 13px; }
+.venta-pie a { color: var(--gris-600); }
+@media print { .venta-barra .btn, .venta-acciones, .venta-pie { display: none; } }
