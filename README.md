@@ -25,7 +25,7 @@ Organizada por **departamento → municipio → institución educativa**, permit
 |------|------------|
 | Frontend | React 18 + Vite + React Router |
 | Backend | Node.js + Express (API REST, JWT) |
-| Base de datos | PostgreSQL 16 |
+| Base de datos | MariaDB en Hostinger; PostgreSQL 16 en desarrollo |
 | Documentos | PDFKit (impresión de anexos e informes) |
 
 Jerarquía territorial: `departamento` → `municipio` → `institucion` → (`usuario`, `estudiante` → `piar` → `ajuste_razonable` → `seguimiento`, `acta_acuerdo`).
@@ -90,7 +90,7 @@ valoración, ajustes razonables y seguimientos), a modo de simulación.
 
 ## Pruebas de permisos
 
-Con una base vacía: `DATABASE_URL_PRUEBAS=postgresql://piar:piar@localhost:5432/piar_pruebas npm --prefix server test`. Recorren cada ruta con cada rol y comprueban que nadie vea un estudiante que no le corresponde. Sin esa variable se omiten.
+Con una base vacía: `DATABASE_URL_PRUEBAS=postgresql://piar:piar@localhost:5432/piar_pruebas npm --prefix server test`. Recorren cada ruta con cada rol y comprueban que nadie vea un estudiante que no le corresponde. Con MariaDB: `DB_NAME_PRUEBAS`, `DB_HOST`, `DB_USER` y `DB_PASSWORD`. Sin esas variables se omiten.
 
 ## Estructura del repositorio
 

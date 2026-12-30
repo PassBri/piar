@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import { pool } from '../db.js';
 import { config } from '../config.js';
+import { prepararMariadb, seccionesMariadb } from './initMariadb.js';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const DIR_SQL = path.resolve(aqui, '../../db'); // server/db
@@ -17,6 +18,7 @@ function leerSql(nombre) {
 
 /** Crea el esquema y los datos base solo si la base está vacía. */
 export async function ensureSchema() {
+  if (pool.mariadb) return prepararMariadb(pool, leerSql, config.ejemplos);
   const r = await pool.query("SELECT to_regclass('public.usuario') AS t");
   if (r.rows[0].t) {
     console.log('Base de datos ya inicializada.');
@@ -45,6 +47,7 @@ export async function ensureSchema() {
 /** Aplica migraciones idempotentes en cada arranque (no borra datos). */
 export async function migrar() {
   try {
+    if (pool.mariadb) return await seccionesMariadb(pool);
     await pool.query(leerSql('migrations.sql'));
     console.log('Migraciones aplicadas.');
   } catch (e) {
@@ -72,6 +75,7 @@ export async function asegurar() {
       [config.adminCorreo, await bcrypt.hash(config.adminClave, 10)]);
     if (r.rowCount) console.log('Administrador general creado.');
   }
+  if (pool.mariadb) return;
   // Supabase publica las tablas por su propia API. Con RLS y sin políticas, solo entra este servidor.
   await pool.query(`DO $$ DECLARE t RECORD; BEGIN
     FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tableowner=current_user AND NOT rowsecurity LOOP

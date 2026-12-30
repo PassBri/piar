@@ -86,6 +86,7 @@ export function createApp() {
 
   // Manejo de errores
   app.use((err, req, res, next) => {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un registro con esos datos.' });
     console.error(err);
     res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : 'Error interno del servidor.' });
   });

@@ -35,13 +35,14 @@ router.get('/avance/listado', autorizar('superadmin', 'rector', 'coordinador', '
     const esSuper = req.usuario.rol === 'superadmin';
     const veReservados = ['psicoorientador', 'coordinador', 'rector', 'administrador', 'superadmin'].includes(req.usuario.rol);
     const { rows } = await query(
-      `SELECT p.id AS piar_id, p.periodo, p.estado, p.valoracion, p.aspectos_generales, e.*,
+      `SELECT p.id AS piar_id, p.periodo, p.estado, p.valoracion, p.aspectos_generales, p.caracteristicas, e.*,
               e.entorno_salud->>'discapacidad' AS discapacidad,
               i.nombre AS institucion_nombre,
               c.sede AS curso_sede, c.jornada AS curso_jornada, c.grado AS curso_grado, c.grupo AS curso_grupo,
               (SELECT count(*) FROM ajuste_razonable a WHERE a.piar_id = p.id)::int AS num_ajustes,
               (SELECT count(*) FROM ajuste_razonable a WHERE a.piar_id = p.id AND COALESCE(a.desempeno,'') <> '')::int AS areas_val,
-              row_to_json(ac.*) AS acta
+              ac.id AS acta_id, ac.compromisos_familia, ac.compromisos_institucion,
+              ac.firmada_familia, ac.firmada_institucion
        FROM piar p
        JOIN estudiante e ON e.id = p.estudiante_id
        LEFT JOIN institucion i ON i.id = e.institucion_id
@@ -59,8 +60,8 @@ router.get('/avance/listado', autorizar('superadmin', 'rector', 'coordinador', '
       curso_sede: r.curso_sede || '', curso_jornada: r.curso_jornada || '',
       curso_grado: r.curso_grado || '', curso_grupo: r.curso_grupo || '',
       avance: avancePiar({
-        estudiante: r, piar: { valoracion: r.valoracion, aspectos_generales: r.aspectos_generales },
-        numAjustes: r.num_ajustes, numAreasValoradas: r.areas_val, acta: r.acta,
+        estudiante: r, piar: { valoracion: r.valoracion, aspectos_generales: r.aspectos_generales, caracteristicas: r.caracteristicas },
+        numAjustes: r.num_ajustes, numAreasValoradas: r.areas_val, acta: r.acta_id ? r : null,
       }),
     }));
     res.json(lista);

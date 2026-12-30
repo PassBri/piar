@@ -1,10 +1,11 @@
 // Quién puede ver y cambiar qué, contra una base real y vacía:
 //   DATABASE_URL_PRUEBAS=postgresql://piar:piar@localhost:5432/piar_pruebas npm test
+//   o DB_NAME_PRUEBAS=piar_pruebas DB_HOST=… DB_USER=… DB_PASSWORD=… npm test   (MariaDB)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert';
 
-const URL_PRUEBAS = process.env.DATABASE_URL_PRUEBAS;
-const opciones = { skip: URL_PRUEBAS ? false : 'sin DATABASE_URL_PRUEBAS' };
+const URL_PRUEBAS = process.env.DATABASE_URL_PRUEBAS || process.env.DB_NAME_PRUEBAS;
+const opciones = { skip: URL_PRUEBAS ? false : 'sin base de pruebas' };
 let servidor, base, pool, ajeno, propio, reservado;
 const token = {};
 
@@ -22,7 +23,8 @@ async function pedir(quien, metodo, ruta, body) {
 
 before(async () => {
   if (!URL_PRUEBAS) return;
-  process.env.DATABASE_URL = URL_PRUEBAS;
+  if (process.env.DB_NAME_PRUEBAS) process.env.DB_NAME = URL_PRUEBAS;
+  else { process.env.DATABASE_URL = URL_PRUEBAS; delete process.env.DB_NAME; }
   const { createApp } = await import('../src/app.js');
   ({ pool } = await import('../src/db.js'));
   const { ensureSchema, migrar } = await import('../src/db/init.js');

@@ -314,7 +314,7 @@ async function areaId(instId, nombreLike) {
 
 export async function seedEjemplos() {
   try {
-    await pool.query('CREATE TABLE IF NOT EXISTS _seed_marca (clave TEXT PRIMARY KEY, aplicado_en TIMESTAMPTZ NOT NULL DEFAULT now())');
+    if (!pool.mariadb) await pool.query('CREATE TABLE IF NOT EXISTS _seed_marca (clave TEXT PRIMARY KEY, aplicado_en TIMESTAMPTZ NOT NULL DEFAULT now())');
     const inst = await pool.query('SELECT id FROM institucion ORDER BY id LIMIT 1');
     if (!inst.rowCount) return;
     const instId = inst.rows[0].id;
