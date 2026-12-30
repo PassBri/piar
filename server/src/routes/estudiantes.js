@@ -30,7 +30,7 @@ router.get('/', async (req, res, next) => {
       sql += ` AND e.acudiente_id = $${params.length}`;
     }
     // Los casos reservados se ocultan a quien no sea del equipo de orientación/directivo.
-    if (!ROLES_RESERVADO.includes(rol)) sql += ' AND e.reservado = FALSE';
+    if (rol !== 'padre' && !ROLES_RESERVADO.includes(rol)) sql += ' AND e.reservado = FALSE';
     // Filtros opcionales
     if (req.query.curso_id) { params.push(req.query.curso_id); sql += ` AND e.curso_id = $${params.length}`; }
     if (req.query.sede) { params.push(req.query.sede); sql += ` AND c.sede = $${params.length}`; }
@@ -67,7 +67,7 @@ router.get('/mosaico/datos', autorizar('superadmin', 'rector', 'coordinador', 'p
 });
 
 // GET /api/estudiantes/exportar/csv  — exporta los estudiantes del colegio
-router.get('/exportar/csv', async (req, res, next) => {
+router.get('/exportar/csv', autorizar('superadmin', 'rector', 'coordinador', 'psicoorientador', 'administrador', 'docente'), async (req, res, next) => {
   try {
     const inst = req.usuario.rol === 'superadmin' ? (req.query.institucion_id || null) : req.usuario.institucion_id;
     const extra = ROLES_RESERVADO.includes(req.usuario.rol) ? '' : ' AND reservado = FALSE';
@@ -114,9 +114,6 @@ router.get('/:id', async (req, res, next) => {
     const est = rows[0];
     const neg = negarAcceso(req.usuario, est);
     if (neg) return res.status(neg.status).json({ error: neg.error });
-    if (req.usuario.rol === 'padre' && est.acudiente_id !== req.usuario.id) {
-      return res.status(403).json({ error: 'Solo puedes ver el expediente de tu hijo.' });
-    }
     res.json(est);
   } catch (err) { next(err); }
 });
@@ -158,7 +155,7 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
     const { documento_tipo, documento_numero, nombres, fecha_nacimiento, grado, curso_id, foto, reservado,
             identificacion, entorno_personal, entorno_salud, entorno_hogar, entorno_educativo, acudiente_id } = req.body;
     // Validar acceso (institución y caso reservado) antes de modificar.
-    const prev = await query('SELECT institucion_id, reservado FROM estudiante WHERE id=$1', [req.params.id]);
+    const prev = await query('SELECT institucion_id, reservado, acudiente_id FROM estudiante WHERE id=$1', [req.params.id]);
     const neg = negarAcceso(req.usuario, prev.rows[0]);
     if (neg) return res.status(neg.status).json({ error: neg.error });
     // Solo el equipo de orientación/directivo puede cambiar la marca de reservado.

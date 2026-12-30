@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
+import { negarAcceso, accesoPiar, accesoAjuste } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
@@ -55,6 +56,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
     if (!piar_id) {
       return res.status(400).json({ error: 'Falta el PIAR.' });
     }
+    const neg = negarAcceso(req.usuario, await accesoPiar(piar_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     // Estricto: un docente solo puede crear filas en áreas de su carga académica.
     if (area_id && !SUPERVISA.includes(req.usuario.rol)) {
       const est = await query('SELECT estudiante_id FROM piar WHERE id=$1', [piar_id]);
@@ -75,6 +78,8 @@ router.post('/', autorizar('docente', 'psicoorientador', 'administrador', 'coord
 // PUT /api/ajustes/:id
 router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coordinador', 'rector', 'superadmin'), async (req, res, next) => {
   try {
+    const neg = negarAcceso(req.usuario, await accesoAjuste(req.params.id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     if (!(await puedeModificar(req, req.params.id))) return res.status(403).json({ error: ERROR_AUTORIA });
     const { area_id, periodo, objetivo, barrera, tipo, descripcion, apoyo, intensidad, evaluacion, retirado, justificacion_retiro, desempeno } = req.body;
     // Estricto: un docente no puede mover una fila a un área que no es de su carga.
@@ -100,6 +105,8 @@ router.put('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coo
 // DELETE /api/ajustes/:id
 router.delete('/:id', autorizar('docente', 'psicoorientador', 'administrador', 'coordinador', 'rector', 'superadmin'), async (req, res, next) => {
   try {
+    const neg = negarAcceso(req.usuario, await accesoAjuste(req.params.id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     if (!(await puedeModificar(req, req.params.id))) return res.status(403).json({ error: ERROR_AUTORIA });
     const prev = await query('SELECT piar_id, periodo FROM ajuste_razonable WHERE id=$1', [req.params.id]);
     const { rowCount } = await query('DELETE FROM ajuste_razonable WHERE id=$1', [req.params.id]);
@@ -112,6 +119,8 @@ router.delete('/:id', autorizar('docente', 'psicoorientador', 'administrador', '
 // GET /api/ajustes/:id/seguimientos
 router.get('/:id/seguimientos', async (req, res, next) => {
   try {
+    const neg = negarAcceso(req.usuario, await accesoAjuste(req.params.id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     const { rows } = await query(
       'SELECT * FROM seguimiento WHERE ajuste_id=$1 ORDER BY fecha DESC', [req.params.id]
     );

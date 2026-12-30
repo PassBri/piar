@@ -4,7 +4,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import bcrypt from 'bcryptjs';
 import { pool } from '../db.js';
+import { config } from '../config.js';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const DIR_SQL = path.resolve(aqui, '../../db'); // server/db
@@ -21,10 +23,21 @@ export async function ensureSchema() {
     return false;
   }
   console.log('Inicializando la base de datos por primera vez…');
-  for (const archivo of ['schema.sql', 'seed.sql', 'simulacion.sql']) {
-    await pool.query(leerSql(archivo));
-    console.log(`  aplicado: ${archivo}`);
-  }
+  // Todo o nada: si algo falla a mitad de camino, la base queda vacía y se puede reintentar.
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    for (const archivo of ['schema.sql', 'seed.sql', ...(config.ejemplos ? ['simulacion.sql'] : [])]) {
+      await c.query(leerSql(archivo));
+      console.log(`  aplicado: ${archivo}`);
+    }
+    // Sin ejemplos quedan solo departamentos, municipios y el catálogo de ajustes.
+    if (!config.ejemplos) await c.query('TRUNCATE institucion, usuario RESTART IDENTITY CASCADE');
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { c.release(); }
   console.log('Base de datos lista.');
   return true;
 }
@@ -37,6 +50,33 @@ export async function migrar() {
   } catch (e) {
     console.error('No se pudieron aplicar las migraciones:', e.message);
   }
+}
+
+// Contraseña «piar123» de seed.sql. Está publicada en el repositorio: en producción no abre ninguna cuenta.
+const HASH_PUBLICO = '$2b$10$Dq4nCd90yN.vA2pUWEExt.RqvzXiW9zut1gXcZxpgKFHuW4AoWkB2';
+
+/** Cierra las cuentas de clave pública, crea el administrador y cierra el acceso directo a las tablas. */
+export async function asegurar() {
+  if (!config.produccion) return;
+  if (config.claveEjemplos.length >= 8 && config.ejemplos) {
+    await pool.query("UPDATE usuario SET clave_hash=$1 WHERE clave_hash=$2 AND rol <> 'superadmin'",
+      [await bcrypt.hash(config.claveEjemplos, 10), HASH_PUBLICO]);
+  }
+  const { rowCount } = await pool.query('UPDATE usuario SET activo=FALSE WHERE clave_hash=$1 AND activo', [HASH_PUBLICO]);
+  if (rowCount) console.log(`Cuentas con la contraseña pública apagadas: ${rowCount}.`);
+  if (config.adminCorreo && config.adminClave) {
+    if (config.adminClave.length < 12) throw new Error('ADMIN_CLAVE debe tener 12 caracteres o más.');
+    const r = await pool.query(
+      `INSERT INTO usuario (institucion_id, nombres, correo, clave_hash, rol)
+       VALUES (NULL,'Administrador General',$1,$2,'superadmin') ON CONFLICT (correo) DO NOTHING`,
+      [config.adminCorreo, await bcrypt.hash(config.adminClave, 10)]);
+    if (r.rowCount) console.log('Administrador general creado.');
+  }
+  // Supabase publica las tablas por su propia API. Con RLS y sin políticas, solo entra este servidor.
+  await pool.query(`DO $$ DECLARE t RECORD; BEGIN
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tableowner=current_user AND NOT rowsecurity LOOP
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+    END LOOP; END $$`);
 }
 
 // Permite ejecutarlo a mano con: npm run db:init

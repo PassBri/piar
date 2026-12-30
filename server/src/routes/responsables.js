@@ -5,17 +5,20 @@ import { Router } from 'express';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
+import { negarAcceso, accesoEstudiante, esDeSuInstitucion } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
 
 const GESTIONA = ['coordinador', 'psicoorientador', 'rector', 'administrador', 'superadmin'];
 
-// GET /api/responsables?estudiante_id=  (cualquiera autenticado puede verlos)
+// GET /api/responsables?estudiante_id=  (quien tenga acceso al estudiante)
 router.get('/', async (req, res, next) => {
   try {
     const { estudiante_id } = req.query;
     if (!estudiante_id) return res.json([]);
+    const neg = negarAcceso(req.usuario, await accesoEstudiante(estudiante_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     // Responsable efectivo por área: excepción explícita si existe; si no,
     // el docente que tiene esa área en el curso del estudiante (carga académica).
     const explic = await query(
@@ -40,6 +43,11 @@ router.put('/', autorizar(...GESTIONA), async (req, res, next) => {
   try {
     const { estudiante_id, area_id, docente_id } = req.body;
     if (!estudiante_id || !area_id) return res.status(400).json({ error: 'Faltan el estudiante y el área.' });
+    const neg = negarAcceso(req.usuario, await accesoEstudiante(estudiante_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
+    if (!(await esDeSuInstitucion(req.usuario, 'area', area_id)) || (docente_id && !(await esDeSuInstitucion(req.usuario, 'usuario', docente_id)))) {
+      return res.status(403).json({ error: 'El área y el docente deben ser de tu institución.' });
+    }
     if (docente_id) {
       await query(
         `INSERT INTO responsable_area (estudiante_id, area_id, docente_id, asignado_por)

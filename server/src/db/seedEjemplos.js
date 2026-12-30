@@ -445,6 +445,15 @@ export async function seedEjemplos() {
       await pool.query("INSERT INTO _seed_marca (clave) VALUES ('ejemplos_cursos_v1') ON CONFLICT DO NOTHING");
       console.log('Cursos de ejemplo asignados.');
     }
+
+    // La cuenta de familia de ejemplo es la acudiente del primer estudiante.
+    const yaFam = await pool.query("SELECT 1 FROM _seed_marca WHERE clave = 'ejemplos_familia_v1'");
+    if (!yaFam.rowCount) {
+      await pool.query(
+        `UPDATE estudiante SET acudiente_id=(SELECT id FROM usuario WHERE correo='familia@piar.co')
+          WHERE institucion_id=$1 AND documento_numero=$2 AND acudiente_id IS NULL`, [instId, EJEMPLOS[0].doc]);
+      await pool.query("INSERT INTO _seed_marca (clave) VALUES ('ejemplos_familia_v1') ON CONFLICT DO NOTHING");
+    }
   } catch (e) {
     console.error('No se pudo sembrar los ejemplos completos:', e.message);
   }

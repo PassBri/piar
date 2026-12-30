@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
 import { auditar } from '../lib/auditoria.js';
+import { negarAcceso, accesoPiar } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
@@ -10,6 +11,8 @@ router.use(autenticar);
 router.get('/', async (req, res, next) => {
   try {
     const { piar_id } = req.query;
+    const neg = negarAcceso(req.usuario, await accesoPiar(piar_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     const { rows } = await query(
       `SELECT v.*, a.nombre AS area_nombre FROM valoracion_area v
        JOIN area a ON a.id = v.area_id
@@ -27,6 +30,8 @@ router.put('/', autorizar('docente', 'psicoorientador', 'administrador', 'coordi
     if (!piar_id || !area_id || !periodo) {
       return res.status(400).json({ error: 'PIAR, área y periodo son obligatorios.' });
     }
+    const neg = negarAcceso(req.usuario, await accesoPiar(piar_id));
+    if (neg) return res.status(neg.status).json({ error: neg.error });
     const { rows } = await query(
       `INSERT INTO valoracion_area (piar_id, area_id, periodo, desempeno, observacion)
        VALUES ($1,$2,$3,$4,$5)

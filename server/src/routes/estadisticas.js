@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { query } from '../db.js';
-import { autenticar } from '../middleware/auth.js';
+import { autenticar, autorizar } from '../middleware/auth.js';
 
 const router = Router();
 router.use(autenticar);
 
 // GET /api/estadisticas/mapa — colegios y estudiantes atendidos por municipio y departamento
-router.get('/mapa', async (req, res, next) => {
+router.get('/mapa', autorizar('superadmin', 'rector', 'coordinador', 'psicoorientador', 'administrador', 'docente'), async (req, res, next) => {
   try {
     // Filtro opcional por tipo de discapacidad (va en el ON para no excluir municipios).
     const params = [];

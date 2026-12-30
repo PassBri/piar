@@ -74,7 +74,7 @@ npm run dev              # app en http://localhost:5173
 
 ## Usuarios demo
 
-Todos con la contraseña **`piar123`**:
+Solo para desarrollo, todos con la contraseña **`piar123`**. En producción esa contraseña no abre ninguna cuenta (ver [DESPLIEGUE.md](DESPLIEGUE.md)):
 
 | Rol | Correo |
 |-----|--------|
@@ -87,6 +87,10 @@ Todos con la contraseña **`piar123`**:
 
 El docente demo ya tiene **5 estudiantes de ejemplo** con su PIAR completo (Anexo 1,
 valoración, ajustes razonables y seguimientos), a modo de simulación.
+
+## Pruebas de permisos
+
+Con una base vacía: `DATABASE_URL_PRUEBAS=postgresql://piar:piar@localhost:5432/piar_pruebas npm --prefix server test`. Recorren cada ruta con cada rol y comprueban que nadie vea un estudiante que no le corresponde. Sin esa variable se omiten.
 
 ## Estructura del repositorio
 

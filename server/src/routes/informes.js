@@ -10,6 +10,9 @@ import { negarAcceso, accesoEstudiante, accesoPiar, ROLES_RESERVADO } from '../l
 const router = Router();
 router.use(autenticar);
 
+// Personal del colegio: todos los roles menos la familia.
+const PERSONAL = ['superadmin', 'rector', 'coordinador', 'psicoorientador', 'administrador', 'docente'];
+
 // Logos PIAR para portadas de los PDF: el pollito (patrón de fondo) y el logo blanco (marca central)
 const DIR_ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets');
 const LOGO_BLANCO = (() => { try { return fs.readFileSync(path.join(DIR_ASSETS, 'icono-pdf.png')); } catch { return null; } })();
@@ -830,7 +833,7 @@ router.get('/pmi', autorizar('superadmin', 'rector', 'coordinador', 'administrad
 async function cargarEstudianteInforme(id) {
   const { rows } = await query(
     `SELECT e.id, e.nombres AS estudiante, e.documento_tipo, e.documento_numero, e.grado,
-            e.institucion_id, e.reservado, e.entorno_salud->>'discapacidad' AS discapacidad,
+            e.institucion_id, e.reservado, e.acudiente_id, e.entorno_salud->>'discapacidad' AS discapacidad,
             i.nombre AS inst_nombre, i.logo AS inst_logo, i.nit AS inst_nit
      FROM estudiante e LEFT JOIN institucion i ON i.id = e.institucion_id WHERE e.id = $1`, [id]);
   return rows[0];
@@ -944,13 +947,13 @@ router.get('/tamizaje/:id/pdf', async (req, res, next) => {
   try {
     const { DOMINIOS_NOMBRE } = await import('../lib/tamizaje.js');
     const { rows } = await query(
-      `SELECT t.*, u.nombres AS aplicado_nombre, e.nombres AS estudiante, e.grado, e.institucion_id, e.reservado,
+      `SELECT t.*, u.nombres AS aplicado_nombre, e.nombres AS estudiante, e.grado, e.institucion_id, e.reservado, e.acudiente_id,
               i.nombre AS inst_nombre, i.logo AS inst_logo, i.nit AS inst_nit
        FROM tamizaje t JOIN estudiante e ON e.id = t.estudiante_id
        LEFT JOIN usuario u ON u.id = t.aplicado_por
        LEFT JOIN institucion i ON i.id = e.institucion_id WHERE t.id = $1`, [req.params.id]);
     const t = rows[0];
-    const neg = negarAcceso(req.usuario, t && { institucion_id: t.institucion_id, reservado: t.reservado });
+    const neg = negarAcceso(req.usuario, t && { institucion_id: t.institucion_id, reservado: t.reservado, acudiente_id: t.acudiente_id });
     if (neg) return res.status(neg.status).json({ error: neg.error });
     const alerta = Array.isArray(t.dominios_alerta) ? t.dominios_alerta : [];
 
@@ -1101,7 +1104,7 @@ router.get('/pmi/pdf', autorizar('superadmin', 'rector', 'coordinador', 'adminis
 });
 
 // ====== Estadísticas sociodemográficas (agregadas, anónimas) ======
-router.get('/estadisticas', async (req, res, next) => {
+router.get('/estadisticas', autorizar(...PERSONAL), async (req, res, next) => {
   try {
     const esSuper = req.usuario.rol === 'superadmin';
     // Confidencialidad: quien no es superadmin solo ve agregados de su institución.
@@ -1141,7 +1144,7 @@ router.get('/estadisticas', async (req, res, next) => {
 });
 
 // ====== Alertas / recordatorios para el panel ======
-router.get('/alertas', async (req, res, next) => {
+router.get('/alertas', autorizar(...PERSONAL), async (req, res, next) => {
   try {
     const esSuper = req.usuario.rol === 'superadmin';
     const inst = esSuper ? null : req.usuario.institucion_id;
@@ -1164,7 +1167,7 @@ router.get('/alertas', async (req, res, next) => {
 });
 
 // ====== Indicadores por territorio ======
-router.get('/indicadores', async (req, res, next) => {
+router.get('/indicadores', autorizar(...PERSONAL), async (req, res, next) => {
   try {
     const porInstitucion = await query(
       `SELECT i.id, i.nombre AS institucion, m.nombre AS municipio, d.nombre AS departamento,

@@ -83,7 +83,7 @@ router.post('/instituciones', autorizar('superadmin', 'administrador'), async (r
 // GET /api/geografia/mi-institucion — datos del colegio del usuario
 router.get('/mi-institucion', async (req, res, next) => {
   try {
-    const id = req.query.id || req.usuario.institucion_id;
+    const id = (req.usuario.rol === 'superadmin' && req.query.id) || req.usuario.institucion_id;
     if (!id) return res.json(null);
     const { rows } = await query(
       `SELECT i.*, m.nombre AS municipio_nombre, d.nombre AS departamento_nombre
@@ -114,8 +114,8 @@ router.put('/instituciones/:id/datos', autorizar('superadmin', 'administrador', 
 router.put('/instituciones/:id/periodos', autorizar('superadmin', 'administrador', 'rector', 'coordinador'), async (req, res, next) => {
   try {
     const { num_periodos, usa_promocion, sistema_evaluacion } = req.body;
-    // El rector solo puede configurar su propia institución
-    if (req.usuario.rol === 'rector' && Number(req.params.id) !== req.usuario.institucion_id) {
+    // Salvo el administrador general, cada quien configura solo su institución
+    if (req.usuario.rol !== 'superadmin' && Number(req.params.id) !== req.usuario.institucion_id) {
       return res.status(403).json({ error: 'Solo puede configurar su propia institución.' });
     }
     const n = Math.min(4, Math.max(1, Number(num_periodos) || 4));

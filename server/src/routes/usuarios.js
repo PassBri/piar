@@ -2,9 +2,17 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import { autenticar, autorizar } from '../middleware/auth.js';
+import { esDeSuInstitucion } from '../lib/acceso.js';
 
 const router = Router();
 router.use(autenticar);
+
+// Un curso o área de otra institución nunca se asigna.
+async function todosPropios(usuario, tabla, ids) {
+  for (const id of new Set(ids)) if (!(await esDeSuInstitucion(usuario, tabla, id))) return false;
+  return true;
+}
+const AJENO = 'Hay cursos o áreas de otra institución.';
 
 const esSuper = (req) => req.usuario.rol === 'superadmin';
 
@@ -62,6 +70,8 @@ router.post('/', autorizar('superadmin', 'administrador', 'rector'), async (req,
       if (rol === 'superadmin') return res.status(403).json({ error: 'No puedes crear administradores generales.' });
       inst = req.usuario.institucion_id;
     }
+    const cursos = Array.isArray(req.body.cursos) ? req.body.cursos : [];
+    if (!(await todosPropios(req.usuario, 'curso', cursos))) return res.status(403).json({ error: AJENO });
     const hash = await bcrypt.hash(clave, 10);
     const { rows } = await query(
       `INSERT INTO usuario (institucion_id, nombres, correo, clave_hash, rol)
@@ -69,7 +79,6 @@ router.post('/', autorizar('superadmin', 'administrador', 'rector'), async (req,
       [inst, nombres, correo.toLowerCase().trim(), hash, rol]
     );
     // Asignar cursos (grados/grupos) si se enviaron
-    const cursos = Array.isArray(req.body.cursos) ? req.body.cursos : [];
     for (const cid of cursos) {
       await query('INSERT INTO usuario_curso (usuario_id, curso_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [rows[0].id, cid]);
     }
@@ -101,6 +110,7 @@ router.put('/:id/clave', autorizar('superadmin', 'administrador', 'rector'), asy
 // GET /api/usuarios/:id/cursos  (cursos asignados a un usuario)
 router.get('/:id/cursos', autorizar('superadmin', 'administrador', 'rector', 'coordinador'), async (req, res, next) => {
   try {
+    if (!(await esDeSuInstitucion(req.usuario, 'usuario', req.params.id))) return res.status(403).json({ error: 'Ese usuario es de otra institución.' });
     const { rows } = await query(
       `SELECT c.* FROM usuario_curso uc JOIN curso c ON c.id = uc.curso_id
        WHERE uc.usuario_id = $1 ORDER BY c.sede, c.grado, c.grupo`, [req.params.id]);
@@ -117,6 +127,7 @@ router.put('/:id/cursos', autorizar('superadmin', 'administrador', 'rector', 'co
       return res.status(403).json({ error: 'No puedes asignar cursos a usuarios de otra institución.' });
     }
     const cursos = Array.isArray(req.body.cursos) ? req.body.cursos : [];
+    if (!(await todosPropios(req.usuario, 'curso', cursos))) return res.status(403).json({ error: AJENO });
     await query('DELETE FROM usuario_curso WHERE usuario_id=$1', [req.params.id]);
     for (const cid of cursos) {
       await query('INSERT INTO usuario_curso (usuario_id, curso_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.params.id, cid]);
@@ -128,6 +139,7 @@ router.put('/:id/cursos', autorizar('superadmin', 'administrador', 'rector', 'co
 // GET /api/usuarios/:id/carga  (carga académica del docente: área × curso)
 router.get('/:id/carga', autorizar('superadmin', 'administrador', 'rector', 'coordinador'), async (req, res, next) => {
   try {
+    if (!(await esDeSuInstitucion(req.usuario, 'usuario', req.params.id))) return res.status(403).json({ error: 'Ese usuario es de otra institución.' });
     const { rows } = await query(
       `SELECT ca.curso_id, ca.area_id, a.nombre AS area_nombre,
               c.sede, c.jornada, c.grado, c.grupo
@@ -149,6 +161,9 @@ router.put('/:id/carga', autorizar('superadmin', 'administrador', 'rector', 'coo
       return res.status(403).json({ error: 'No puedes asignar carga a usuarios de otra institución.' });
     }
     const items = Array.isArray(req.body.items) ? req.body.items.filter((x) => x && x.curso_id && x.area_id) : [];
+    if (!(await todosPropios(req.usuario, 'curso', items.map((x) => x.curso_id))) || !(await todosPropios(req.usuario, 'area', items.map((x) => x.area_id)))) {
+      return res.status(403).json({ error: AJENO });
+    }
     // Quita de este docente las parejas (curso, área) que ya no tiene.
     await query('DELETE FROM carga_academica WHERE docente_id=$1', [req.params.id]);
     // Asigna cada pareja a este docente (la toma de quien la tuviera: UNIQUE por curso+área).

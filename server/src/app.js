@@ -33,6 +33,16 @@ import responsablesRoutes from './routes/responsables.js';
 export function createApp() {
   const app = express();
 
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+    });
+    if (config.produccion) res.set('Strict-Transport-Security', 'max-age=31536000');
+    if (req.path.startsWith('/api')) res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cors({ origin: config.clientOrigin, credentials: true }));
   app.use(express.json({ limit: '14mb' }));
 
@@ -77,7 +87,7 @@ export function createApp() {
   // Manejo de errores
   app.use((err, req, res, next) => {
     console.error(err);
-    res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor.' });
+    res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : 'Error interno del servidor.' });
   });
 
   return app;
